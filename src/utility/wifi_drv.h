@@ -312,7 +312,19 @@ public:
     static int8_t fileOperation(uint8_t operation, const char *filename, uint8_t filename_len, uint32_t offset, uint8_t* buffer, uint32_t len);
 
     static int8_t readFile(const char *filename, uint8_t filename_len, uint32_t offset, uint8_t* buffer, uint32_t buffer_len) {
-        return fileOperation(READ_FILE, filename, filename_len, offset, buffer, buffer_len);
+        // The length of the reply is sent in a single byte: read at most 255 bytes at a time.
+        int8_t ret = 0;
+        while (buffer_len > 0) {
+            uint8_t chunk = (buffer_len > 255) ? 255 : buffer_len;
+            ret = fileOperation(READ_FILE, filename, filename_len, offset, buffer, chunk);
+            if ((uint8_t)ret != chunk) {
+                break;
+            }
+            offset += chunk;
+            buffer += chunk;
+            buffer_len -= chunk;
+        }
+        return ret;
     };
     static int8_t writeFile(const char *filename, uint8_t filename_len, uint32_t offset, uint8_t* buffer, uint32_t buffer_len) {
         return fileOperation(WRITE_FILE, filename, filename_len, offset, buffer, buffer_len);
