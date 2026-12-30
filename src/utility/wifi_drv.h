@@ -39,13 +39,13 @@ class WiFiDrv
 {
 private:
 	// settings of requested network
-	static char 	_networkSsid[WL_NETWORKS_LIST_MAXNUM][WL_SSID_MAX_LENGTH];
+	static char 	_networkSsid[WL_NETWORKS_LIST_MAXNUM][WL_SSID_MAX_LENGTH + 1];
 
 	// firmware version string in the format a.b.c
 	static char 	fwVersion[WL_FW_VER_LENGTH];
 
 	// settings of current selected network
-	static char 	_ssid[WL_SSID_MAX_LENGTH];
+	static char 	_ssid[WL_SSID_MAX_LENGTH + 1];
 	static uint8_t 	_bssid[WL_MAC_ADDR_LENGTH];
 	static uint8_t 	_mac[WL_MAC_ADDR_LENGTH];
 	static uint8_t  _localIp[WL_IPV4_LENGTH];
@@ -309,6 +309,9 @@ public:
     static int8_t downloadOTA(const char* url, uint8_t url_len);
     static int8_t renameFile(const char * old_file_name, uint8_t const old_file_name_len, const char * new_file_name, uint8_t const new_file_name_len);
 
+    // True only if every requested byte was read. Discard the buffer on failure.
+    static bool readFileExact(const char *filename, uint32_t offset, uint8_t* buffer, uint32_t len);
+
     static int8_t fileOperation(uint8_t operation, const char *filename, uint8_t filename_len, uint32_t offset, uint8_t* buffer, uint32_t len);
 
     static int8_t readFile(const char *filename, uint8_t filename_len, uint32_t offset, uint8_t* buffer, uint32_t buffer_len) {
@@ -322,9 +325,9 @@ public:
     };
     static int8_t existsFile(const char *filename, uint8_t filename_len, uint32_t* len)  {
         int32_t length = 0;
-        fileOperation(EXISTS_FILE, filename, filename_len, 0, (uint8_t*)&length, sizeof(length));
-        *len = length;
-        return length >= 0;
+        bool valid = fileOperation(EXISTS_FILE, filename, filename_len, 0, (uint8_t*)&length, sizeof(length)) == sizeof(length) && length >= 0;
+        *len = valid ? length : 0;
+        return valid;
     };
 
     static bool prefBegin(const char * name, bool readOnly=false, const char* partition_label=NULL);
