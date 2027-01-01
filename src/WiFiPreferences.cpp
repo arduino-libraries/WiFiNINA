@@ -139,9 +139,7 @@ int8_t Preferences::getChar(const char* key, const int8_t defaultValue) {
         return defaultValue;
     }
 
-    WiFiDrv::prefGet(key, PT_I8, (uint8_t*)&res, sizeof(res));
-
-    return res;
+    return WiFiDrv::prefGet(key, PT_I8, (uint8_t*)&res, sizeof(res)) == sizeof(res) ? res : defaultValue;
 }
 
 uint8_t Preferences::getUChar(const char* key, const uint8_t defaultValue) {
@@ -151,9 +149,7 @@ uint8_t Preferences::getUChar(const char* key, const uint8_t defaultValue) {
         return defaultValue;
     }
 
-    WiFiDrv::prefGet(key, PT_U8, (uint8_t*)&res, sizeof(res));
-
-    return res;
+    return WiFiDrv::prefGet(key, PT_U8, (uint8_t*)&res, sizeof(res)) == sizeof(res) ? res : defaultValue;
 }
 
 int16_t Preferences::getShort(const char* key, const int16_t defaultValue) {
@@ -163,9 +159,7 @@ int16_t Preferences::getShort(const char* key, const int16_t defaultValue) {
         return defaultValue;
     }
 
-    WiFiDrv::prefGet(key, PT_I16, (uint8_t*)&res, sizeof(res));
-
-    return res;
+    return WiFiDrv::prefGet(key, PT_I16, (uint8_t*)&res, sizeof(res)) == sizeof(res) ? res : defaultValue;
 }
 
 uint16_t Preferences::getUShort(const char* key, const uint16_t defaultValue) {
@@ -175,9 +169,7 @@ uint16_t Preferences::getUShort(const char* key, const uint16_t defaultValue) {
         return defaultValue;
     }
 
-    WiFiDrv::prefGet(key, PT_U16, (uint8_t*)&res, sizeof(res));
-
-    return res;
+    return WiFiDrv::prefGet(key, PT_U16, (uint8_t*)&res, sizeof(res)) == sizeof(res) ? res : defaultValue;
 }
 
 int32_t Preferences::getInt(const char* key, const int32_t defaultValue) {
@@ -187,9 +179,7 @@ int32_t Preferences::getInt(const char* key, const int32_t defaultValue) {
         return defaultValue;
     }
 
-    WiFiDrv::prefGet(key, PT_I32, (uint8_t*)&res, sizeof(res));
-
-    return res;
+    return WiFiDrv::prefGet(key, PT_I32, (uint8_t*)&res, sizeof(res)) == sizeof(res) ? res : defaultValue;
 }
 
 uint32_t Preferences::getUInt(const char* key, const uint32_t defaultValue) {
@@ -199,9 +189,7 @@ uint32_t Preferences::getUInt(const char* key, const uint32_t defaultValue) {
         return defaultValue;
     }
 
-    WiFiDrv::prefGet(key, PT_U32, (uint8_t*)&res, sizeof(res));
-
-    return res;
+    return WiFiDrv::prefGet(key, PT_U32, (uint8_t*)&res, sizeof(res)) == sizeof(res) ? res : defaultValue;
 }
 
 int32_t Preferences::getLong(const char* key, const int32_t defaultValue) {
@@ -229,9 +217,7 @@ int64_t Preferences::getLong64(const char* key, const int64_t defaultValue) {
         return defaultValue;
     }
 
-    WiFiDrv::prefGet(key, PT_I64, (uint8_t*)&res, sizeof(res));
-
-    return res;
+    return WiFiDrv::prefGet(key, PT_I64, (uint8_t*)&res, sizeof(res)) == sizeof(res) ? res : defaultValue;
 }
 
 uint64_t Preferences::getULong64(const char* key, const uint64_t defaultValue) {
@@ -241,9 +227,7 @@ uint64_t Preferences::getULong64(const char* key, const uint64_t defaultValue) {
         return defaultValue;
     }
 
-    WiFiDrv::prefGet(key, PT_U64, (uint8_t*)&res, sizeof(res));
-
-    return res;
+    return WiFiDrv::prefGet(key, PT_U64, (uint8_t*)&res, sizeof(res)) == sizeof(res) ? res : defaultValue;
 }
 
 float_t Preferences::getFloat(const char* key, const float_t defaultValue) {
@@ -253,8 +237,7 @@ float_t Preferences::getFloat(const char* key, const float_t defaultValue) {
         return defaultValue;
     }
 
-    getBytes(key, (void*) &value, sizeof(float_t));
-    return value;
+    return getBytes(key, &value, sizeof(value)) == sizeof(value) ? value : defaultValue;
 }
 
 double_t Preferences::getDouble(const char* key, const double_t defaultValue) {
@@ -264,8 +247,7 @@ double_t Preferences::getDouble(const char* key, const double_t defaultValue) {
         return defaultValue;
     }
 
-    getBytes(key, (void*) &value, sizeof(double_t));
-    return value;
+    return getBytes(key, &value, sizeof(value)) == sizeof(value) ? value : defaultValue;
 }
 
 bool Preferences::getBool(const char* key, const bool defaultValue) {
@@ -278,20 +260,23 @@ bool Preferences::getBool(const char* key, const bool defaultValue) {
 }
 
 size_t Preferences::getString(const char* key, char* value, const size_t maxLen) {
-    return WiFiDrv::prefGet(key, PT_STR, (uint8_t*)value, maxLen);
+    size_t count = WiFiDrv::prefGet(key, PT_STR, (uint8_t*)value, maxLen);
+    if (!count && value && maxLen)
+        value[0] = 0;
+    return count;
 }
 
 String Preferences::getString(const char* key, const String defaultValue) {
     size_t len = getBytesLength(key);
-    char *str = new char[len+1];
+    if (!len || len > UINT16_MAX)
+        return defaultValue;
 
-    getString(key, str, len+1);
-    str[len] = '\0';
+    char *str = (char*)malloc(len);
+    if (!str)
+        return defaultValue;
 
-    String res(str);
-    delete str;
-    str = nullptr;
-
+    String res = getString(key, str, len) == len ? String(str) : defaultValue;
+    free(str);
     return res;
 }
 

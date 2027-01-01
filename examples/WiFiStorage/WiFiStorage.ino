@@ -31,6 +31,10 @@ void setup() {
     while (file.available()) {
       uint8_t buf[128];
       int ret = file.read(buf, 128);
+      if (ret == 0) {
+        Serial.println("File read failed");
+        break;
+      }
       Serial.write(buf, ret);
     }
   }

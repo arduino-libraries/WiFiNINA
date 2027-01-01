@@ -23,6 +23,7 @@
 #include "utility/server_drv.h"
 
 #include "Arduino.h"
+#include "spi_response.h"
 #include <Arduino_SpiNINA.h>
 
 extern "C" {
@@ -51,8 +52,7 @@ void ServerDrv::startServer(uint16_t port, uint8_t sock, uint8_t protMode)
 
     // Wait for reply
     uint8_t _data = 0;
-    uint8_t _dataLen = 0;
-    if (!SpiDrv::waitResponseCmd(START_SERVER_TCP_CMD, PARAM_NUMS_1, &_data, &_dataLen))
+    if (!WiFiNINAReply::fixed(START_SERVER_TCP_CMD, _data))
     {
         WARN("error waitResponse");
     }
@@ -76,8 +76,7 @@ void ServerDrv::startServer(uint32_t ipAddress, uint16_t port, uint8_t sock, uin
 
     // Wait for reply
     uint8_t _data = 0;
-    uint8_t _dataLen = 0;
-    if (!SpiDrv::waitResponseCmd(START_SERVER_TCP_CMD, PARAM_NUMS_1, &_data, &_dataLen))
+    if (!WiFiNINAReply::fixed(START_SERVER_TCP_CMD, _data))
     {
         WARN("error waitResponse");
     }
@@ -98,8 +97,7 @@ void ServerDrv::stopServer(uint8_t sock)
 
     // Wait for reply
     uint8_t _data = 0;
-    uint8_t _dataLen = 0;
-    if (!SpiDrv::waitResponseCmd(STOP_SERVER_TCP_CMD, PARAM_NUMS_1, &_data, &_dataLen))
+    if (!WiFiNINAReply::fixed(STOP_SERVER_TCP_CMD, _data))
     {
         WARN("error waitResponse");
     }
@@ -124,8 +122,7 @@ void ServerDrv::startClient(uint32_t ipAddress, uint16_t port, uint8_t sock, uin
 
     // Wait for reply
     uint8_t _data = 0;
-    uint8_t _dataLen = 0;
-    if (!SpiDrv::waitResponseCmd(START_CLIENT_TCP_CMD, PARAM_NUMS_1, &_data, &_dataLen))
+    if (!WiFiNINAReply::fixed(START_CLIENT_TCP_CMD, _data))
     {
         WARN("error waitResponse");
     }
@@ -158,8 +155,7 @@ void ServerDrv::startClient(const char* host, uint8_t host_len, uint32_t ipAddre
 
     // Wait for reply
     uint8_t _data = 0;
-    uint8_t _dataLen = 0;
-    if (!SpiDrv::waitResponseCmd(START_CLIENT_TCP_CMD, PARAM_NUMS_1, &_data, &_dataLen))
+    if (!WiFiNINAReply::fixed(START_CLIENT_TCP_CMD, _data))
     {
         WARN("error waitResponse");
     }
@@ -185,8 +181,7 @@ void ServerDrv::stopClient(uint8_t sock)
 
     // Wait for reply
     uint8_t _data = 0;
-    uint8_t _dataLen = 0;
-    if (!SpiDrv::waitResponseCmd(STOP_CLIENT_TCP_CMD, PARAM_NUMS_1, &_data, &_dataLen))
+    if (!WiFiNINAReply::fixed(STOP_CLIENT_TCP_CMD, _data))
     {
         WARN("error waitResponse");
     }
@@ -212,8 +207,7 @@ uint8_t ServerDrv::getServerState(uint8_t sock)
 
     // Wait for reply
     uint8_t _data = 0;
-    uint8_t _dataLen = 0;
-    if (!SpiDrv::waitResponseCmd(GET_STATE_TCP_CMD, PARAM_NUMS_1, &_data, &_dataLen))
+    if (!WiFiNINAReply::fixed(GET_STATE_TCP_CMD, _data))
     {
         WARN("error waitResponse");
     }
@@ -239,8 +233,7 @@ uint8_t ServerDrv::getClientState(uint8_t sock)
 
     // Wait for reply
     uint8_t _data = 0;
-    uint8_t _dataLen = 0;
-    if (!SpiDrv::waitResponseCmd(GET_CLIENT_STATE_TCP_CMD, PARAM_NUMS_1, &_data, &_dataLen))
+    if (!WiFiNINAReply::fixed(GET_CLIENT_STATE_TCP_CMD, _data))
     {
         WARN("error waitResponse");
     }
@@ -269,10 +262,9 @@ uint16_t ServerDrv::availData(uint8_t sock)
     SpiDrv::spiSlaveSelect();
 
     // Wait for reply
-    uint8_t _dataLen = 0;
 	uint16_t len = 0;
 
-    SpiDrv::waitResponseCmd(AVAIL_DATA_TCP_CMD, PARAM_NUMS_1, (uint8_t*)&len,  &_dataLen);
+    WiFiNINAReply::fixed(AVAIL_DATA_TCP_CMD, len);
 
     SpiDrv::spiSlaveDeselect();
 
@@ -297,10 +289,9 @@ uint8_t ServerDrv::availServer(uint8_t sock, uint8_t accept)
     SpiDrv::spiSlaveSelect();
 
     // Wait for reply
-    uint8_t _dataLen = 0;
-    uint16_t socket = 0;
+    uint16_t socket = 255;
 
-    SpiDrv::waitResponseCmd(AVAIL_DATA_TCP_CMD, PARAM_NUMS_1, (uint8_t*)&socket,  &_dataLen);
+    WiFiNINAReply::fixed(AVAIL_DATA_TCP_CMD, socket);
 
     SpiDrv::spiSlaveDeselect();
 
@@ -327,18 +318,11 @@ bool ServerDrv::getData(uint8_t sock, uint8_t *data, uint8_t peek)
 
     // Wait for reply
     uint8_t _data = 0;
-    uint8_t _dataLen = 0;
-    if (!SpiDrv::waitResponseData8(GET_DATA_TCP_CMD, &_data, &_dataLen))
-    {
-        WARN("error waitResponse");
-    }
+    const bool received = WiFiNINAReply::fixed(GET_DATA_TCP_CMD, _data);
     SpiDrv::spiSlaveDeselect();
-    if (_dataLen!=0)
-    {
+    if (received)
         *data = _data;
-        return true;
-    }
-    return false;
+    return received;
 }
 
 bool ServerDrv::getDataBuf(uint8_t sock, uint8_t *_data, uint16_t *_dataLen)
@@ -364,8 +348,10 @@ bool ServerDrv::getDataBuf(uint8_t sock, uint8_t *_data, uint16_t *_dataLen)
     SpiDrv::spiSlaveSelect();
 
     // Wait for reply
-    if (!SpiDrv::waitResponseData16(GET_DATABUF_TCP_CMD, _data, _dataLen))
+    const uint16_t capacity = *_dataLen;
+    if (!SpiDrv::waitResponseData16Bounded(GET_DATABUF_TCP_CMD, _data, _dataLen, capacity))
     {
+        *_dataLen = 0;
         WARN("error waitResponse");
     }
     SpiDrv::spiSlaveDeselect();
@@ -398,17 +384,9 @@ bool ServerDrv::insertDataBuf(uint8_t sock, const uint8_t *data, uint16_t _len)
 
     // Wait for reply
     uint8_t _data = 0;
-    uint8_t _dataLen = 0;
-    if (!SpiDrv::waitResponseData8(INSERT_DATABUF_CMD, &_data, &_dataLen))
-    {
-        WARN("error waitResponse");
-    }
+    const bool received = WiFiNINAReply::fixed(INSERT_DATABUF_CMD, _data);
     SpiDrv::spiSlaveDeselect();
-    if (_dataLen!=0)
-    {
-        return (_data == 1);
-    }
-    return false;
+    return received && _data == 1;
 }
 
 bool ServerDrv::sendUdpData(uint8_t sock)
@@ -429,17 +407,9 @@ bool ServerDrv::sendUdpData(uint8_t sock)
 
     // Wait for reply
     uint8_t _data = 0;
-    uint8_t _dataLen = 0;
-    if (!SpiDrv::waitResponseData8(SEND_DATA_UDP_CMD, &_data, &_dataLen))
-    {
-        WARN("error waitResponse");
-    }
+    const bool received = WiFiNINAReply::fixed(SEND_DATA_UDP_CMD, _data);
     SpiDrv::spiSlaveDeselect();
-    if (_dataLen!=0)
-    {
-        return (_data == 1);
-    }
-    return false;
+    return received && _data == 1;
 }
 
 
@@ -465,8 +435,7 @@ uint16_t ServerDrv::sendData(uint8_t sock, const uint8_t *data, uint16_t len)
 
     // Wait for reply
     uint16_t _data = 0;
-    uint8_t _dataLen = 0;
-    if (!SpiDrv::waitResponseData8(SEND_DATA_TCP_CMD, (uint8_t*)&_data, &_dataLen))
+    if (!WiFiNINAReply::fixed(SEND_DATA_TCP_CMD, _data))
     {
         WARN("error waitResponse");
     }
@@ -481,7 +450,6 @@ uint8_t ServerDrv::checkDataSent(uint8_t sock)
 	const uint16_t TIMEOUT_DATA_SENT = 25;
     uint16_t timeout = 0;
 	uint8_t _data = 0;
-	uint8_t _dataLen = 0;
 
 	do {
 		WAIT_FOR_SLAVE_SELECT();
@@ -499,7 +467,7 @@ uint8_t ServerDrv::checkDataSent(uint8_t sock)
         SpiDrv::spiSlaveSelect();
 
 		// Wait for reply
-		if (!SpiDrv::waitResponseCmd(DATA_SENT_TCP_CMD, PARAM_NUMS_1, &_data, &_dataLen))
+		if (!WiFiNINAReply::fixed(DATA_SENT_TCP_CMD, _data))
 		{
 			WARN("error waitResponse isDataSent");
 		}
@@ -529,8 +497,7 @@ uint8_t ServerDrv::getSocket()
 
     // Wait for reply
     uint8_t _data = -1;
-    uint8_t _dataLen = 0;
-    SpiDrv::waitResponseCmd(GET_SOCKET_CMD, PARAM_NUMS_1, &_data, &_dataLen);
+    WiFiNINAReply::fixed(GET_SOCKET_CMD, _data);
 
     SpiDrv::spiSlaveDeselect();
 
@@ -572,9 +539,8 @@ uint8_t ServerDrv::setECTrustAnchorBearSSL(const uint8_t *dName, uint32_t dNameS
     SpiDrv::spiSlaveSelect();
 
     // Wait for reply
-    uint8_t result = 0;
-    uint8_t len = 1;
-    SpiDrv::waitResponseCmd(BRSSL_SET_EC_TA, PARAM_NUMS_1, (uint8_t*)&result, &len);
+    uint8_t result = 1;
+    WiFiNINAReply::fixed(BRSSL_SET_EC_TA, result);
 
     SpiDrv::spiSlaveDeselect();
 
@@ -595,9 +561,8 @@ int ServerDrv::errorCodeBearSSL()
     SpiDrv::spiSlaveSelect();
 
     // Wait for reply
-    int _data = 0;
-    uint8_t _dataLen = 0;
-    SpiDrv::waitResponseCmd(BRSSL_ERROR_CODE, PARAM_NUMS_1, (uint8_t*)&_data, &_dataLen);
+    int32_t _data = 0;
+    WiFiNINAReply::fixed(BRSSL_ERROR_CODE, _data);
 
     SpiDrv::spiSlaveDeselect();
 

@@ -47,8 +47,7 @@ public:
 		return (WiFiDrv::renameFile(old_file_name, strlen(old_file_name), new_file_name, strlen(new_file_name)) == 0);
 	}
 	static bool read(const char *filename, uint32_t offset, uint8_t* buffer, uint32_t buffer_len) {
-		WiFiDrv::readFile(filename, strlen(filename), offset, buffer, buffer_len);
-		return true;
+		return WiFiDrv::readFileExact(filename, offset, buffer, buffer_len);
 	}
 	static bool write(const char *filename, uint32_t offset, uint8_t* buffer, uint32_t buffer_len) {
 		WiFiDrv::writeFile(filename, strlen(filename), offset, buffer, buffer_len);
@@ -106,11 +105,9 @@ public:
 		return WiFiStorage.exists(filename, &length);
 	}
 	uint32_t read(void *buf, uint32_t rdlen) {
-		if (offset + rdlen > length) {
-			if (offset >= length) return 0;
-			rdlen = length - offset;
-		}
-		WiFiStorage.read(filename, offset, (uint8_t*)buf, rdlen);
+		if (offset >= length) return 0;
+		if (rdlen > length - offset) rdlen = length - offset;
+		if (!WiFiStorage.read(filename, offset, (uint8_t*)buf, rdlen)) return 0;
 		offset += rdlen;
 		return rdlen;
 	}
@@ -131,7 +128,7 @@ public:
 	}
 	uint32_t available() {
 		WiFiStorage.exists(filename, &length);
-		return length - offset;
+		return offset < length ? length - offset : 0;
 	}
 	void erase() {
 		offset = 0;

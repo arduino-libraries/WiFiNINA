@@ -23,6 +23,7 @@
 #include <stdint.h>
 
 #include "Arduino.h"
+#include "spi_response.h"
 #include <spi_drv.h>
 #include "utility/wifi_drv.h"
 
@@ -35,7 +36,7 @@ extern "C" {
 }
 
 // Array of data to cache the information related to the networks discovered
-char 	WiFiDrv::_networkSsid[][WL_SSID_MAX_LENGTH] = {{"1"},{"2"},{"3"},{"4"},{"5"}};
+char 	WiFiDrv::_networkSsid[][WL_SSID_MAX_LENGTH + 1] = {};
 
 // Cached values of retrieved data
 char 	WiFiDrv::_ssid[] = {0};
@@ -72,7 +73,8 @@ void WiFiDrv::getNetworkData(uint8_t *ip, uint8_t *mask, uint8_t *gwip)
     SpiDrv::spiSlaveSelect();
 
     // Wait for reply
-    SpiDrv::waitResponseParams(GET_IPADDR_CMD, PARAM_NUMS_3, params);
+    const size_t sizes[] = {WL_IPV4_LENGTH, WL_IPV4_LENGTH, WL_IPV4_LENGTH};
+    WiFiNINAReply::addresses(GET_IPADDR_CMD, params, sizes);
 
     SpiDrv::spiSlaveDeselect();
 }
@@ -97,7 +99,8 @@ void WiFiDrv::getRemoteData(uint8_t sock, uint8_t *ip, uint8_t *port)
     SpiDrv::spiSlaveSelect();
 
     // Wait for reply
-    SpiDrv::waitResponseParams(GET_REMOTE_DATA_CMD, PARAM_NUMS_2, params);
+    const size_t sizes[] = {WL_IPV4_LENGTH, sizeof(uint16_t)};
+    WiFiNINAReply::addresses(GET_REMOTE_DATA_CMD, params, sizes);
 
     SpiDrv::spiSlaveDeselect();
 }
@@ -136,8 +139,7 @@ int8_t WiFiDrv::wifiSetNetwork(const char* ssid, uint8_t ssid_len)
 
     // Wait for reply
     uint8_t _data = 0;
-    uint8_t _dataLen = 0;
-    if (!SpiDrv::waitResponseCmd(SET_NET_CMD, PARAM_NUMS_1, &_data, &_dataLen))
+    if (!WiFiNINAReply::fixed(SET_NET_CMD, _data))
     {
         WARN("error waitResponse");
         _data = WL_FAILURE;
@@ -169,8 +171,7 @@ int8_t WiFiDrv::wifiSetPassphrase(const char* ssid, uint8_t ssid_len, const char
 
     // Wait for reply
     uint8_t _data = 0;
-    uint8_t _dataLen = 0;
-    if (!SpiDrv::waitResponseCmd(SET_PASSPHRASE_CMD, PARAM_NUMS_1, &_data, &_dataLen))
+    if (!WiFiNINAReply::fixed(SET_PASSPHRASE_CMD, _data))
     {
         WARN("error waitResponse");
         _data = WL_FAILURE;
@@ -203,8 +204,7 @@ int8_t WiFiDrv::wifiSetKey(const char* ssid, uint8_t ssid_len, uint8_t key_idx, 
 
     // Wait for reply
     uint8_t _data = 0;
-    uint8_t _dataLen = 0;
-    if (!SpiDrv::waitResponseCmd(SET_KEY_CMD, PARAM_NUMS_1, &_data, &_dataLen))
+    if (!WiFiNINAReply::fixed(SET_KEY_CMD, _data))
     {
         WARN("error waitResponse");
         _data = WL_FAILURE;
@@ -235,8 +235,7 @@ void WiFiDrv::config(uint8_t validParams, uint32_t local_ip, uint32_t gateway, u
 
     // Wait for reply
     uint8_t _data = 0;
-    uint8_t _dataLen = 0;
-    if (!SpiDrv::waitResponseCmd(SET_IP_CONFIG_CMD, PARAM_NUMS_1, &_data, &_dataLen))
+    if (!WiFiNINAReply::fixed(SET_IP_CONFIG_CMD, _data))
     {
         WARN("error waitResponse");
         _data = WL_FAILURE;
@@ -260,8 +259,7 @@ void WiFiDrv::setDNS(uint8_t validParams, uint32_t dns_server1, uint32_t dns_ser
 
     // Wait for reply
     uint8_t _data = 0;
-    uint8_t _dataLen = 0;
-    if (!SpiDrv::waitResponseCmd(SET_DNS_CONFIG_CMD, PARAM_NUMS_1, &_data, &_dataLen))
+    if (!WiFiNINAReply::fixed(SET_DNS_CONFIG_CMD, _data))
     {
         WARN("error waitResponse");
         _data = WL_FAILURE;
@@ -290,8 +288,7 @@ void WiFiDrv::setHostname(const char* hostname)
 
     // Wait for reply
     uint8_t _data = 0;
-    uint8_t _dataLen = 0;
-    if (!SpiDrv::waitResponseCmd(SET_HOSTNAME_CMD, PARAM_NUMS_1, &_data, &_dataLen))
+    if (!WiFiNINAReply::fixed(SET_HOSTNAME_CMD, _data))
     {
         WARN("error waitResponse");
         _data = WL_FAILURE;
@@ -319,8 +316,7 @@ int8_t WiFiDrv::disconnect()
 
     // Wait for reply
     uint8_t _data = 0;
-    uint8_t _dataLen = 0;
-    int8_t result = SpiDrv::waitResponseCmd(DISCONNECT_CMD, PARAM_NUMS_1, &_data, &_dataLen);
+    int8_t result = WiFiNINAReply::fixed(DISCONNECT_CMD, _data);
 
     SpiDrv::spiSlaveDeselect();
 
@@ -341,8 +337,7 @@ uint8_t WiFiDrv::getReasonCode()
 
     // Wait for reply
     uint8_t _data = 1;
-    uint8_t _dataLen = 0;
-    SpiDrv::waitResponseCmd(GET_REASON_CODE_CMD, PARAM_NUMS_1, &_data, &_dataLen);
+    WiFiNINAReply::fixed(GET_REASON_CODE_CMD, _data);
 
     SpiDrv::spiSlaveDeselect();
 
@@ -363,8 +358,7 @@ uint8_t WiFiDrv::getConnectionStatus()
 
     // Wait for reply
     uint8_t _data = -1;
-    uint8_t _dataLen = 0;
-    SpiDrv::waitResponseCmd(GET_CONN_STATUS_CMD, PARAM_NUMS_1, &_data, &_dataLen);
+    WiFiNINAReply::fixed(GET_CONN_STATUS_CMD, _data);
 
     SpiDrv::spiSlaveDeselect();
 
@@ -391,8 +385,8 @@ uint8_t* WiFiDrv::getMacAddress()
     SpiDrv::spiSlaveSelect();
 
     // Wait for reply
-    uint8_t _dataLen = 0;
-    SpiDrv::waitResponseCmd(GET_MACADDR_CMD, PARAM_NUMS_1, _mac, &_dataLen);
+    if (!WiFiNINAReply::fixed(GET_MACADDR_CMD, _mac))
+        memset(_mac, 0, sizeof(_mac));
 
     SpiDrv::spiSlaveDeselect();
 
@@ -442,7 +436,8 @@ void WiFiDrv::getDNS(IPAddress& dnsip0, IPAddress& dnsip1)
     SpiDrv::spiSlaveSelect();
 
     // Wait for reply
-    SpiDrv::waitResponseParams(GET_DNS_CONFIG_CMD, PARAM_NUMS_2, params);
+    const size_t sizes[] = {sizeof(ip0), sizeof(ip1)};
+    WiFiNINAReply::addresses(GET_DNS_CONFIG_CMD, params, sizes);
 
     SpiDrv::spiSlaveDeselect();
 
@@ -473,7 +468,8 @@ const char* WiFiDrv::getCurrentSSID()
 
     // Wait for reply
     uint8_t _dataLen = 0;
-    SpiDrv::waitResponseCmd(GET_CURR_SSID_CMD, PARAM_NUMS_1, (uint8_t*)_ssid, &_dataLen);
+    if (!SpiDrv::waitResponseCmdBounded(GET_CURR_SSID_CMD, PARAM_NUMS_1, (uint8_t*)_ssid, &_dataLen, sizeof(_ssid) - 1))
+        _ssid[0] = 0;
 
     SpiDrv::spiSlaveDeselect();
 
@@ -500,8 +496,8 @@ uint8_t* WiFiDrv::getCurrentBSSID()
     SpiDrv::spiSlaveSelect();
 
     // Wait for reply
-    uint8_t _dataLen = 0;
-    SpiDrv::waitResponseCmd(GET_CURR_BSSID_CMD, PARAM_NUMS_1, _bssid, &_dataLen);
+    if (!WiFiNINAReply::fixed(GET_CURR_BSSID_CMD, _bssid))
+        memset(_bssid, 0, sizeof(_bssid));
 
     SpiDrv::spiSlaveDeselect();
 
@@ -528,9 +524,8 @@ int32_t WiFiDrv::getCurrentRSSI()
     SpiDrv::spiSlaveSelect();
 
     // Wait for reply
-    uint8_t _dataLen = 0;
     int32_t rssi = 0;
-    SpiDrv::waitResponseCmd(GET_CURR_RSSI_CMD, PARAM_NUMS_1, (uint8_t*)&rssi, &_dataLen);
+    WiFiNINAReply::fixed(GET_CURR_RSSI_CMD, rssi);
 
     SpiDrv::spiSlaveDeselect();
 
@@ -557,9 +552,8 @@ uint8_t WiFiDrv::getCurrentEncryptionType()
     SpiDrv::spiSlaveSelect();
 
     // Wait for reply
-    uint8_t dataLen = 0;
     uint8_t encType = 0;
-    SpiDrv::waitResponseCmd(GET_CURR_ENCT_CMD, PARAM_NUMS_1, (uint8_t*)&encType, &dataLen);
+    WiFiNINAReply::fixed(GET_CURR_ENCT_CMD, encType);
 
     SpiDrv::spiSlaveDeselect();
 
@@ -580,9 +574,8 @@ int8_t WiFiDrv::startScanNetworks()
 
     // Wait for reply
     uint8_t _data = 0;
-    uint8_t _dataLen = 0;
 
-    if (!SpiDrv::waitResponseCmd(START_SCAN_NETWORKS, PARAM_NUMS_1, &_data, &_dataLen))
+    if (!WiFiNINAReply::fixed(START_SCAN_NETWORKS, _data))
     {
         WARN("error waitResponse");
         _data = WL_FAILURE;
@@ -590,7 +583,11 @@ int8_t WiFiDrv::startScanNetworks()
 
     SpiDrv::spiSlaveDeselect();
 
-    return ((int8_t)_data == WL_FAILURE)? _data : (int8_t)WL_SUCCESS;
+    if ((int8_t)_data == WL_FAILURE) {
+        memset(_networkSsid, 0, sizeof(_networkSsid));
+        return WL_FAILURE;
+    }
+    return WL_SUCCESS;
 }
 
 
@@ -607,8 +604,7 @@ uint8_t WiFiDrv::getScanNetworks()
     SpiDrv::spiSlaveSelect();
 
     // Wait for reply
-    uint8_t ssidListNum = 0;
-    SpiDrv::waitResponse(SCAN_NETWORKS, &ssidListNum, (uint8_t**)_networkSsid, WL_NETWORKS_LIST_MAXNUM);
+    uint8_t ssidListNum = WiFiNINAReply::scan(SCAN_NETWORKS, _networkSsid);
 
     SpiDrv::spiSlaveDeselect();
 
@@ -645,9 +641,8 @@ uint8_t WiFiDrv::getEncTypeNetowrks(uint8_t networkItem)
     SpiDrv::spiSlaveSelect();
 
     // Wait for reply
-    uint8_t dataLen = 0;
     uint8_t encType = 0;
-    SpiDrv::waitResponseCmd(GET_IDX_ENCT_CMD, PARAM_NUMS_1, (uint8_t*)&encType, &dataLen);
+    WiFiNINAReply::fixed(GET_IDX_ENCT_CMD, encType);
 
     SpiDrv::spiSlaveDeselect();
 
@@ -677,7 +672,9 @@ uint8_t* WiFiDrv::getBSSIDNetowrks(uint8_t networkItem, uint8_t* bssid)
 
     // Wait for reply
     uint8_t dataLen = 0;
-    SpiDrv::waitResponseCmd(GET_IDX_BSSID, PARAM_NUMS_1, (uint8_t*)bssid, &dataLen);
+    if (!SpiDrv::waitResponseCmdBounded(GET_IDX_BSSID, PARAM_NUMS_1, bssid, &dataLen, WL_MAC_ADDR_LENGTH) ||
+        dataLen != WL_MAC_ADDR_LENGTH)
+        memset(bssid, 0, WL_MAC_ADDR_LENGTH);
 
     SpiDrv::spiSlaveDeselect();
 
@@ -706,9 +703,8 @@ uint8_t WiFiDrv::getChannelNetowrks(uint8_t networkItem)
     SpiDrv::spiSlaveSelect();
 
     // Wait for reply
-    uint8_t dataLen = 0;
     uint8_t channel = 0;
-    SpiDrv::waitResponseCmd(GET_IDX_CHANNEL_CMD, PARAM_NUMS_1, (uint8_t*)&channel, &dataLen);
+    WiFiNINAReply::fixed(GET_IDX_CHANNEL_CMD, channel);
 
     SpiDrv::spiSlaveDeselect();
 
@@ -738,8 +734,7 @@ int32_t WiFiDrv::getRSSINetoworks(uint8_t networkItem)
     SpiDrv::spiSlaveSelect();
 
     // Wait for reply
-    uint8_t dataLen = 0;
-    SpiDrv::waitResponseCmd(GET_IDX_RSSI_CMD, PARAM_NUMS_1, (uint8_t*)&networkRssi, &dataLen);
+    WiFiNINAReply::fixed(GET_IDX_RSSI_CMD, networkRssi);
 
     SpiDrv::spiSlaveDeselect();
 
@@ -768,8 +763,7 @@ uint8_t WiFiDrv::reqHostByName(const char* aHostname)
 
     // Wait for reply
     uint8_t _data = 0;
-    uint8_t _dataLen = 0;
-    uint8_t result = SpiDrv::waitResponseCmd(REQ_HOST_BY_NAME_CMD, PARAM_NUMS_1, &_data, &_dataLen);
+    uint8_t result = WiFiNINAReply::fixed(REQ_HOST_BY_NAME_CMD, _data);
 
     SpiDrv::spiSlaveDeselect();
 
@@ -796,8 +790,7 @@ int WiFiDrv::getHostByName(IPAddress& aResult)
     SpiDrv::spiSlaveSelect();
 
     // Wait for reply
-    uint8_t _dataLen = 0;
-    if (!SpiDrv::waitResponseCmd(GET_HOST_BY_NAME_CMD, PARAM_NUMS_1, _ipAddr, &_dataLen))
+    if (!WiFiNINAReply::fixed(GET_HOST_BY_NAME_CMD, _ipAddr))
     {
         WARN("error waitResponse");
     }else{
@@ -830,12 +823,13 @@ const char*  WiFiDrv::getFwVersion()
     SpiDrv::spiSlaveSelect();
 
     // Wait for reply
-    uint8_t _dataLen = 0;
-    if (!SpiDrv::waitResponseCmd(GET_FW_VERSION_CMD, PARAM_NUMS_1, (uint8_t*)fwVersion, &_dataLen))
+    if (!WiFiNINAReply::fixed(GET_FW_VERSION_CMD, fwVersion))
     {
+        fwVersion[0] = 0;
         WARN("error waitResponse");
     }
     SpiDrv::spiSlaveDeselect();
+    fwVersion[sizeof(fwVersion) - 1] = 0;
     return fwVersion;
 }
 
@@ -852,8 +846,7 @@ uint32_t  WiFiDrv::getFwVersionU32()
 
     // Wait for reply
     uint8_t _data[4] = {0,0,0,0};
-    uint8_t _dataLen = 0;
-    if (!SpiDrv::waitResponseCmd(GET_FW_VERSION_U32_CMD, PARAM_NUMS_1, _data, &_dataLen))
+    if (!WiFiNINAReply::fixed(GET_FW_VERSION_U32_CMD, _data))
     {
         WARN("error waitResponse");
     }
@@ -873,9 +866,8 @@ uint32_t WiFiDrv::getTime()
     SpiDrv::spiSlaveSelect();
 
     // Wait for reply
-    uint8_t _dataLen = 0;
     uint32_t _data = 0;
-    if (!SpiDrv::waitResponseCmd(GET_TIME_CMD, PARAM_NUMS_1, (uint8_t*)&_data, &_dataLen))
+    if (!WiFiNINAReply::fixed(GET_TIME_CMD, _data))
     {
         WARN("error waitResponse");
     }
@@ -904,8 +896,7 @@ int WiFiDrv::setTime(uint32_t epochTime)
 
     // Wait for reply
     uint8_t _data = 0;
-    uint8_t _dataLen = 0;
-    if (!SpiDrv::waitResponseCmd(SET_TIME_CMD, PARAM_NUMS_1, &_data, &_dataLen))
+    if (!WiFiNINAReply::fixed(SET_TIME_CMD, _data))
     {
         WARN("error waitResponse");
     }
@@ -932,9 +923,8 @@ void WiFiDrv::setPowerMode(uint8_t mode)
     SpiDrv::spiSlaveSelect();
 
     // Wait for reply
-    uint8_t dataLen = 0;
     uint8_t data = 0;
-    SpiDrv::waitResponseCmd(SET_POWER_MODE_CMD, PARAM_NUMS_1, &data, &dataLen);
+    WiFiNINAReply::fixed(SET_POWER_MODE_CMD, data);
 
     SpiDrv::spiSlaveDeselect();
 }
@@ -961,8 +951,7 @@ int8_t WiFiDrv::wifiSetApNetwork(const char* ssid, uint8_t ssid_len, uint8_t cha
 
     // Wait for reply
     uint8_t _data = 0;
-    uint8_t _dataLen = 0;
-    if (!SpiDrv::waitResponseCmd(SET_AP_NET_CMD, PARAM_NUMS_1, &_data, &_dataLen))
+    if (!WiFiNINAReply::fixed(SET_AP_NET_CMD, _data))
     {
         WARN("error waitResponse");
         _data = WL_FAILURE;
@@ -995,8 +984,7 @@ int8_t WiFiDrv::wifiSetApPassphrase(const char* ssid, uint8_t ssid_len, const ch
 
     // Wait for reply
     uint8_t _data = 0;
-    uint8_t _dataLen = 0;
-    if (!SpiDrv::waitResponseCmd(SET_AP_PASSPHRASE_CMD, PARAM_NUMS_1, &_data, &_dataLen))
+    if (!WiFiNINAReply::fixed(SET_AP_PASSPHRASE_CMD, _data))
     {
         WARN("error waitResponse");
         _data = WL_FAILURE;
@@ -1031,8 +1019,7 @@ int8_t WiFiDrv::wifiSetEnterprise(uint8_t eapType, const char* ssid, uint8_t ssi
 
     // Wait for reply
     uint8_t _data = 0;
-    uint8_t _dataLen = 0;
-    if (!SpiDrv::waitResponseCmd(SET_ENT_CMD, PARAM_NUMS_1, &_data, &_dataLen))
+    if (!WiFiNINAReply::fixed(SET_ENT_CMD, _data))
     {
         WARN("error waitResponse");
         _data = WL_FAILURE;
@@ -1059,8 +1046,7 @@ int16_t WiFiDrv::ping(uint32_t ipAddress, uint8_t ttl)
 
     // Wait for reply
     uint16_t _data;
-    uint8_t _dataLen = 0;
-    if (!SpiDrv::waitResponseCmd(PING_CMD, PARAM_NUMS_1, (uint8_t*)&_data, &_dataLen))
+    if (!WiFiNINAReply::fixed(PING_CMD, _data))
     {
         WARN("error waitResponse");
         _data = WL_PING_ERROR;
@@ -1088,9 +1074,8 @@ void WiFiDrv::debug(uint8_t on)
     SpiDrv::spiSlaveSelect();
 
     // Wait for reply
-    uint8_t dataLen = 0;
     uint8_t data = 0;
-    SpiDrv::waitResponseCmd(SET_DEBUG_CMD, PARAM_NUMS_1, &data, &dataLen);
+    WiFiNINAReply::fixed(SET_DEBUG_CMD, data);
 
     SpiDrv::spiSlaveDeselect();
 }
@@ -1107,9 +1092,8 @@ float WiFiDrv::getTemperature()
     SpiDrv::spiSlaveSelect();
 
     // Wait for reply
-    uint8_t _dataLen = 0;
     float _data = 0;
-    if (!SpiDrv::waitResponseCmd(GET_TEMPERATURE_CMD, PARAM_NUMS_1, (uint8_t*)&_data, &_dataLen))
+    if (!WiFiNINAReply::fixed(GET_TEMPERATURE_CMD, _data))
     {
         WARN("error waitResponse");
     }
@@ -1135,8 +1119,7 @@ void WiFiDrv::pinMode(uint8_t pin, uint8_t mode)
 
     // Wait for reply
     uint8_t _data = 0;
-    uint8_t _dataLen = 0;
-    if (!SpiDrv::waitResponseCmd(SET_PIN_MODE, PARAM_NUMS_1, &_data, &_dataLen))
+    if (!WiFiNINAReply::fixed(SET_PIN_MODE, _data))
     {
         WARN("error waitResponse");
         _data = WL_FAILURE;
@@ -1162,8 +1145,7 @@ PinStatus WiFiDrv::digitalRead(uint8_t pin)
 
     // Wait for reply
     uint8_t _data = 0;
-    uint8_t _dataLen = 0;
-    if (!SpiDrv::waitResponseCmd(GET_DIGITAL_READ, PARAM_NUMS_1, &_data, &_dataLen))
+    if (!WiFiNINAReply::fixed(GET_DIGITAL_READ, _data))
     {
         WARN("error waitResponse");
         _data = WL_FAILURE;
@@ -1194,8 +1176,7 @@ void WiFiDrv::digitalWrite(uint8_t pin, uint8_t value)
 
     // Wait for reply
     uint8_t _data = 0;
-    uint8_t _dataLen = 0;
-    if (!SpiDrv::waitResponseCmd(SET_DIGITAL_WRITE, PARAM_NUMS_1, &_data, &_dataLen))
+    if (!WiFiNINAReply::fixed(SET_DIGITAL_WRITE, _data))
     {
         WARN("error waitResponse");
         _data = WL_FAILURE;
@@ -1221,8 +1202,7 @@ uint16_t WiFiDrv::analogRead(uint8_t adc_channel)
 
     // Wait for reply
     uint16_t adc_raw = 0;
-    uint8_t adc_raw_len = 0;
-    if (!SpiDrv::waitResponseCmd(GET_ANALOG_READ, PARAM_NUMS_1, (uint8_t*)&adc_raw, &adc_raw_len))
+    if (!WiFiNINAReply::fixed(GET_ANALOG_READ, adc_raw))
     {
         WARN("error waitResponse");
     }
@@ -1249,8 +1229,7 @@ void WiFiDrv::analogWrite(uint8_t pin, uint8_t value)
 
     // Wait for reply
     uint8_t _data = 0;
-    uint8_t _dataLen = 0;
-    if (!SpiDrv::waitResponseCmd(SET_ANALOG_WRITE, PARAM_NUMS_1, &_data, &_dataLen))
+    if (!WiFiNINAReply::fixed(SET_ANALOG_WRITE, _data))
     {
         WARN("error waitResponse");
         _data = WL_FAILURE;
@@ -1280,8 +1259,7 @@ int8_t WiFiDrv::downloadFile(const char* url, uint8_t url_len, const char *filen
 
     // Wait for reply
     uint8_t _data = 0;
-    uint8_t _dataLen = 0;
-    if (!SpiDrv::waitResponseCmd(DOWNLOAD_FILE, PARAM_NUMS_1, &_data, &_dataLen))
+    if (!WiFiNINAReply::fixed(DOWNLOAD_FILE, _data))
     {
         WARN("error waitResponse");
         _data = WL_FAILURE;
@@ -1311,8 +1289,7 @@ int8_t WiFiDrv::downloadOTA(const char* url, uint8_t url_len)
 
     // Wait for reply
     uint8_t _data = 0;
-    uint8_t _dataLen = 0;
-    if (!SpiDrv::waitResponseCmd(DOWNLOAD_OTA, PARAM_NUMS_1, &_data, &_dataLen))
+    if (!WiFiNINAReply::fixed(DOWNLOAD_OTA, _data))
     {
         WARN("error waitResponse");
         _data = WL_FAILURE;
@@ -1343,14 +1320,62 @@ int8_t WiFiDrv::renameFile(const char * old_file_name, uint8_t const old_file_na
 
     /* Wait for reply */
     uint8_t data = 0;
-    uint8_t dataLen = 0;
-    if (!SpiDrv::waitResponseCmd(RENAME_FILE, PARAM_NUMS_1, &data, &dataLen))
+    if (!WiFiNINAReply::fixed(RENAME_FILE, data))
     {
         WARN("error waitResponse");
         data = WL_FAILURE;
     }
     SpiDrv::spiSlaveDeselect();
     return data;
+}
+
+// NINA 3.0.1 returns a four-byte stat result but leaves one zero byte
+// before END_CMD. Accept that padding only for EXISTS_FILE, never file data.
+static bool readFileSizeReply(uint8_t* buffer, uint32_t capacity)
+{
+    uint8_t size[sizeof(int32_t)];
+    if (!buffer || capacity < sizeof(size) || SpiDrv::waitSpiChar(START_CMD) != 1 ||
+        uint8_t(SpiDrv::readChar()) != (EXISTS_FILE | REPLY_FLAG) ||
+        uint8_t(SpiDrv::readChar()) != PARAM_NUMS_1 ||
+        SpiDrv::readParamLen8() != sizeof(size))
+        return false;
+
+    for (size_t i = 0; i < sizeof(size); ++i)
+        size[i] = SpiDrv::readChar();
+    uint8_t end = SpiDrv::readChar();
+    if (end == 0)
+        end = SpiDrv::readChar();
+    if (end != END_CMD)
+        return false;
+
+    memcpy(buffer, size, sizeof(size));
+    return true;
+}
+
+bool WiFiDrv::readFileExact(const char *filename, uint32_t offset, uint8_t* buffer, uint32_t len)
+{
+    if (len == 0)
+        return true;
+    if (!filename || !buffer || len > UINT32_MAX - offset)
+        return false;
+
+    const size_t filenameLen = strlen(filename);
+    if (filenameLen > UINT8_MAX)
+        return false;
+
+    // READ_FILE carries a one-byte reply length. Check each reply here:
+    // a final chunk length alone cannot prove that the whole read succeeded.
+    while (len) {
+        const uint8_t chunk = len > UINT8_MAX ? UINT8_MAX : len;
+        const uint8_t received = static_cast<uint8_t>(
+            fileOperation(READ_FILE, filename, filenameLen, offset, buffer, chunk));
+        if (received != chunk)
+            return false;
+        offset += chunk;
+        buffer += chunk;
+        len -= chunk;
+    }
+    return true;
 }
 
 int8_t WiFiDrv::fileOperation(uint8_t operation, const char *filename, uint8_t filename_len, uint32_t offset, uint8_t* buffer, uint32_t len)
@@ -1389,7 +1414,12 @@ int8_t WiFiDrv::fileOperation(uint8_t operation, const char *filename, uint8_t f
     // Wait for reply
     uint8_t _data = 0;
     uint8_t _dataLen = 0;
-    SpiDrv::waitResponseCmd(operation, PARAM_NUMS_1, (operation == WRITE_FILE) ? &_data : buffer, &_dataLen);
+    const bool write = operation == WRITE_FILE;
+    if (operation == EXISTS_FILE)
+        _dataLen = readFileSizeReply(buffer, len) ? sizeof(int32_t) : 0;
+    else if (!SpiDrv::waitResponseCmdBounded(operation, PARAM_NUMS_1, write ? &_data : buffer, &_dataLen,
+                                             write ? sizeof(_data) : len))
+        _dataLen = 0;
 
     SpiDrv::spiSlaveDeselect();
     return _dataLen;
@@ -1412,7 +1442,7 @@ bool WiFiDrv::prefBegin(const char * name, bool readOnly, const char* partition_
 
     // calculated by considering: 1 byte for start_cmd + 1byte CMD + 1 byte param + end command
     int commandSize = 4;
-    bool result = false;
+    uint8_t result = 1;
 
     SpiDrv::sendCmd(PREFERENCES_BEGIN, partition_label!=NULL ? PARAM_NUMS_3 : PARAM_NUMS_2);
     SpiDrv::sendParam((uint8_t*)name, strlen(name));
@@ -1438,8 +1468,7 @@ bool WiFiDrv::prefBegin(const char * name, bool readOnly, const char* partition_
     SpiDrv::spiSlaveSelect();
 
     // Wait for reply
-    uint8_t len = 1;
-    SpiDrv::waitResponseCmd(PREFERENCES_BEGIN, PARAM_NUMS_1, (uint8_t*)&result, &len);
+    WiFiNINAReply::fixed(PREFERENCES_BEGIN, result);
 
     SpiDrv::spiSlaveDeselect();
 
@@ -1456,9 +1485,8 @@ void WiFiDrv::prefEnd() {
     SpiDrv::waitForSlaveReady();
     SpiDrv::spiSlaveSelect();
 
-    uint8_t len = 1;
-    bool result = false;
-    SpiDrv::waitResponseCmd(PREFERENCES_END, PARAM_NUMS_1, (uint8_t*)&result, &len);
+    uint8_t result = 1;
+    WiFiNINAReply::fixed(PREFERENCES_END, result);
     SpiDrv::spiSlaveDeselect();
 }
 
@@ -1478,9 +1506,8 @@ bool WiFiDrv::prefClear() {
 
 
     // Wait for reply
-    uint8_t len = 1;
-    bool result = false;
-    SpiDrv::waitResponseCmd(PREFERENCES_CLEAR, PARAM_NUMS_1, (uint8_t*)&result, &len);
+    uint8_t result = 1;
+    WiFiNINAReply::fixed(PREFERENCES_CLEAR, result);
     SpiDrv::spiSlaveDeselect();
 
     // if everything went ok the returned value is 0
@@ -1490,7 +1517,7 @@ bool WiFiDrv::prefClear() {
 bool WiFiDrv::prefRemove(const char * key) {
     WAIT_FOR_SLAVE_SELECT();
 
-    bool result = false;
+    uint8_t result = 1;
     int commandSize = 4;
     SpiDrv::sendCmd(PREFERENCES_REMOVE, PARAM_NUMS_1);
 
@@ -1508,8 +1535,7 @@ bool WiFiDrv::prefRemove(const char * key) {
     SpiDrv::spiSlaveSelect();
 
     // Wait for reply
-    uint8_t len = 1;
-    SpiDrv::waitResponseCmd(PREFERENCES_REMOVE, PARAM_NUMS_1, (uint8_t*)&result, &len);
+    WiFiNINAReply::fixed(PREFERENCES_REMOVE, result);
 
     SpiDrv::spiSlaveDeselect();
     return result == 0;
@@ -1536,14 +1562,11 @@ size_t WiFiDrv::prefLen(const char * key) {
     SpiDrv::spiSlaveSelect();
 
     // Wait for reply
-    uint8_t len = 4;
-    SpiDrv::waitResponseCmd(PREFERENCES_LEN, PARAM_NUMS_1, (uint8_t*)&result, &len);
+    WiFiNINAReply::fixed(PREFERENCES_LEN, result);
 
     SpiDrv::spiSlaveDeselect();
 
-    // if len == 1 it means that the command returned and error, in result the error code,
-    // as of now 255 may be returned if the number of parameters passed is wrong
-    return len == 1? 0 : result;
+    return result;
 }
 
 size_t WiFiDrv::prefStat() {
@@ -1560,9 +1583,8 @@ size_t WiFiDrv::prefStat() {
     SpiDrv::waitForSlaveReady();
     SpiDrv::spiSlaveSelect();
 
-    size_t result = 0;
-    uint8_t len = 4;
-    SpiDrv::waitResponseCmd(PREFERENCES_STAT, PARAM_NUMS_1, (uint8_t*)&result, &len);
+    uint32_t result = 0;
+    WiFiNINAReply::fixed(PREFERENCES_STAT, result);
     SpiDrv::spiSlaveDeselect();
 
     return result;
@@ -1594,18 +1616,16 @@ size_t WiFiDrv::prefPut(const char * key, PreferenceType type, const uint8_t val
     SpiDrv::waitForSlaveReady();
     SpiDrv::spiSlaveSelect();
 
-    uint8_t res_len = 1;
     uint32_t res = 0;
-    SpiDrv::waitResponseCmd(PREFERENCES_PUT, PARAM_NUMS_1, (uint8_t*)&res, &res_len);
+    WiFiNINAReply::fixed(PREFERENCES_PUT, res);
     SpiDrv::spiSlaveDeselect();
 
-    // if len == 1 it means that the command returned and error, in result the error code,
-    // as of now 255 may be returned if the number of parameters passed is wrong
-    // and 254 if the type passed as parameter is wrong
-    return res_len == 1? 0 : res;
+    return res;
 }
 
 size_t WiFiDrv::prefGet(const char * key, PreferenceType type, uint8_t value[], size_t len) {
+    if (!value || len == 0)
+        return 0;
     WAIT_FOR_SLAVE_SELECT();
 
     int commandSize = 4;
@@ -1628,9 +1648,9 @@ size_t WiFiDrv::prefGet(const char * key, PreferenceType type, uint8_t value[], 
     SpiDrv::waitForSlaveReady();
     SpiDrv::spiSlaveSelect();
 
-    // we need to account for \0 if it is a string
-    size_t res_len = type == PT_STR? len-1 : len;
-    SpiDrv::waitResponseData16(PREFERENCES_GET, value, (uint16_t*)&res_len);
+    uint16_t res_len = 0;
+    if (!SpiDrv::waitResponseData16Bounded(PREFERENCES_GET, value, &res_len, len))
+        res_len = 0;
 
     SpiDrv::spiSlaveDeselect();
 
@@ -1641,7 +1661,9 @@ size_t WiFiDrv::prefGet(const char * key, PreferenceType type, uint8_t value[], 
 
     // fix endianness
     if(type != PT_STR && type != PT_BLOB) {
-        for(uint8_t i=0; i<res_len/2; i++) {
+        if (res_len != len)
+            return 0;
+        for(size_t i=0; i<res_len/2; i++) {
 
             // XOR swap algorithm:
             // a=a^b; b=a^b; a=b^a; with a != b
@@ -1654,7 +1676,13 @@ size_t WiFiDrv::prefGet(const char * key, PreferenceType type, uint8_t value[], 
     }
 
     if(type == PT_STR) {
-        value[res_len] = '\0';
+        // NVS can include the terminator in its returned length.
+        if (res_len < len)
+            value[res_len] = 0;
+        else if (res_len > len || value[res_len - 1] != 0) {
+            value[0] = 0;
+            return 0;
+        }
     }
 
     return res_len;
@@ -1663,7 +1691,7 @@ size_t WiFiDrv::prefGet(const char * key, PreferenceType type, uint8_t value[], 
 PreferenceType WiFiDrv::prefGetType(const char * key) {
     WAIT_FOR_SLAVE_SELECT();
 
-    PreferenceType type = PT_INVALID;
+    uint8_t type = PT_INVALID;
     int commandSize = 4;
     SpiDrv::sendCmd(PREFERENCES_GETTYPE, PARAM_NUMS_1);
 
@@ -1681,11 +1709,10 @@ PreferenceType WiFiDrv::prefGetType(const char * key) {
     SpiDrv::waitForSlaveReady();
     SpiDrv::spiSlaveSelect();
 
-    uint8_t len = 1;
-    SpiDrv::waitResponseCmd(PREFERENCES_GETTYPE, PARAM_NUMS_1, (uint8_t*)&type, (uint8_t*)&len);
+    WiFiNINAReply::fixed(PREFERENCES_GETTYPE, type);
     SpiDrv::spiSlaveDeselect();
 
-    return type;
+    return type < PT_INVALID ? static_cast<PreferenceType>(type) : PT_INVALID;
 }
 
 int WiFiDrv::bleBegin() {
@@ -1698,9 +1725,8 @@ int WiFiDrv::bleBegin() {
     SpiDrv::waitForSlaveReady();
     SpiDrv::spiSlaveSelect();
 
-    uint8_t len = 1;
-    uint8_t result = 0;
-    SpiDrv::waitResponseCmd(BLE_BEGIN, PARAM_NUMS_1, (uint8_t*)&result, &len);
+    uint8_t result = 1;
+    WiFiNINAReply::fixed(BLE_BEGIN, result);
     SpiDrv::spiSlaveDeselect();
 
     return result == 0;
@@ -1716,9 +1742,8 @@ void WiFiDrv::bleEnd() {
     SpiDrv::waitForSlaveReady();
     SpiDrv::spiSlaveSelect();
 
-    uint8_t len = 1;
     uint8_t result = 0;
-    SpiDrv::waitResponseCmd(BLE_END, PARAM_NUMS_1, (uint8_t*)&result, &len);
+    WiFiNINAReply::fixed(BLE_END, result);
     SpiDrv::spiSlaveDeselect();
 }
 
@@ -1733,8 +1758,7 @@ int WiFiDrv::bleAvailable() {
     SpiDrv::waitForSlaveReady();
     SpiDrv::spiSlaveSelect();
 
-    uint8_t len = 2;
-    SpiDrv::waitResponseCmd(BLE_AVAILABLE, PARAM_NUMS_1, (uint8_t*)&result, &len);
+    WiFiNINAReply::fixed(BLE_AVAILABLE, result);
     SpiDrv::spiSlaveDeselect();
 
     return result;
@@ -1761,7 +1785,8 @@ int WiFiDrv::bleRead(uint8_t data[], size_t length) {
     SpiDrv::spiSlaveSelect();
 
     uint16_t res_len = 0;
-    SpiDrv::waitResponseData16(BLE_READ, data, (uint16_t*)&res_len);
+    if (!SpiDrv::waitResponseData16Bounded(BLE_READ, data, &res_len, length))
+        res_len = 0;
 
     SpiDrv::spiSlaveDeselect();
 
@@ -1789,7 +1814,8 @@ int WiFiDrv::blePeek(uint8_t data[], size_t length) {
     SpiDrv::spiSlaveSelect();
 
     uint16_t res_len = 0;
-    SpiDrv::waitResponseData16(BLE_READ, data, (uint16_t*)&res_len);
+    if (!SpiDrv::waitResponseData16Bounded(BLE_PEEK, data, &res_len, length))
+        res_len = 0;
 
     SpiDrv::spiSlaveDeselect();
 
@@ -1816,9 +1842,8 @@ size_t WiFiDrv::bleWrite(const uint8_t* data, size_t len) {
     SpiDrv::waitForSlaveReady();
     SpiDrv::spiSlaveSelect();
 
-    uint8_t res_len = 1;
     uint16_t res = 0;
-    SpiDrv::waitResponseCmd(BLE_WRITE, PARAM_NUMS_1, (uint8_t*)&res, &res_len);
+    WiFiNINAReply::fixed(BLE_WRITE, res);
     SpiDrv::spiSlaveDeselect();
 
     return res;
